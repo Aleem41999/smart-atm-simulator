@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include <stdlib.h>
 
 #define MAX_USERS     50
 #define ACCOUNTS_FILE "atm_accounts.txt"   // all registered users + balances
@@ -29,6 +30,9 @@ void depositMoney(struct UserAccount *user);
 void withdrawMoney(struct UserAccount *user);
 void logTransaction(struct UserAccount user, char type[], float amount);
 void showHistory(int id);
+int readInt(int *out);
+void askInt(int *out);
+void askFloat(float *out);
 
 int main() {
     struct UserAccount users[MAX_USERS];
@@ -56,10 +60,7 @@ int main() {
         printf("3. View All Saved Records\n");
         printf("4. Exit System\n");
         printf("Select an option (1-4): ");
-        if (scanf("%d", &choice) != 1) {
-            while (getchar() != '\n');   // clear wrong (non-number) input
-            choice = 0;
-        }
+        if (!readInt(&choice)) choice = 0;
 
         if (choice == 1) {
             registerAccounts(users, &userCount);
@@ -73,9 +74,9 @@ int main() {
             int loginID, loginPin;
             printf("\n--- ATM LOGIN ---\n");
             printf("Enter Student ID: ");
-            scanf("%d", &loginID);
+            if (!readInt(&loginID)) loginID = -1;
             printf("Enter 4-Digit PIN: ");
-            scanf("%d", &loginPin);
+            if (!readInt(&loginPin)) loginPin = -1;
 
             int userIndex = loginUser(users, userCount, loginID, loginPin);
 
@@ -99,10 +100,7 @@ int main() {
                     printf("4. Transaction History\n");
                     printf("5. Logout\n");
                     printf("Select an option (1-5): ");
-                    if (scanf("%d", &userChoice) != 1) {
-                        while (getchar() != '\n');
-                        userChoice = 0;
-                    }
+                    if (!readInt(&userChoice)) userChoice = 0;
 
                     switch (userChoice) {
                         case 1:
@@ -207,7 +205,7 @@ void showAllRecords(struct UserAccount users[], int count) {
 void registerAccounts(struct UserAccount users[], int *count) {
     int numToAdd, i;
     printf("\nHow many accounts to register (Available slots: %d)? ", MAX_USERS - *count);
-    scanf("%d", &numToAdd);
+    if (!readInt(&numToAdd)) numToAdd = 0;
 
     if (numToAdd <= 0 || (*count + numToAdd) > MAX_USERS) {
         printf("Invalid number of slots!\n");
@@ -221,21 +219,21 @@ void registerAccounts(struct UserAccount users[], int *count) {
         scanf("%49s", users[idx].name);
 
         printf("Enter Student ID: ");
-        scanf("%d", &users[idx].id);
+        askInt(&users[idx].id);
         while (findByID(users, *count, users[idx].id) != -1) {
             printf("This ID is already registered! Enter another Student ID: ");
-            scanf("%d", &users[idx].id);
+            askInt(&users[idx].id);
         }
 
         printf("Set 4-Digit PIN: ");
-        scanf("%d", &users[idx].pin);
+        askInt(&users[idx].pin);
         while (users[idx].pin < 1000 || users[idx].pin > 9999) {
             printf("PIN must be 4 digits (1000-9999). Set PIN again: ");
-            scanf("%d", &users[idx].pin);
+            askInt(&users[idx].pin);
         }
 
         printf("Enter Initial Deposit: Rs. ");
-        scanf("%f", &users[idx].balance);
+        askFloat(&users[idx].balance);
         if (users[idx].balance < 0) users[idx].balance = 0.0;
 
         (*count)++; // Increment count pointer
@@ -277,7 +275,7 @@ void depositMoney(struct UserAccount *user) {
     float deposit;
     printf("\n[DEPOSIT MONEY]\n");
     printf("Enter amount to deposit: Rs. ");
-    scanf("%f", &deposit);
+    askFloat(&deposit);
 
     if (deposit <= 0) {
         printf("Invalid deposit amount!\n");
@@ -294,7 +292,7 @@ void withdrawMoney(struct UserAccount *user) {
     float withdraw;
     printf("\n[WITHDRAW MONEY]\n");
     printf("Enter amount to withdraw: Rs. ");
-    scanf("%f", &withdraw);
+    askFloat(&withdraw);
 
     if (withdraw <= 0) {
         printf("Invalid withdrawal amount!\n");
@@ -347,4 +345,43 @@ void showHistory(int id) {
     printf("-------------------------------------------------\n");
 
     fclose(fp);
+}
+
+// Safe input helpers: a letter typed where a number is expected can no longer
+// make a prompt repeat forever, because the bad text is thrown away every time.
+static void clearLine(void) {
+    int ch;
+    while ((ch = getchar()) != '\n' && ch != EOF);
+}
+
+// Reads one integer. Returns 1 on success, 0 if the input was not a number.
+int readInt(int *out) {
+    int ok = scanf("%d", out);
+    if (ok == EOF) {              // input closed: stop instead of looping
+        printf("\nInput ended. Exiting.\n");
+        exit(0);
+    }
+    clearLine();
+    return ok == 1;
+}
+
+// Keeps asking until the user types a valid whole number.
+void askInt(int *out) {
+    while (!readInt(out)) {
+        printf("Please type a number: ");
+    }
+}
+
+// Keeps asking until the user types a valid amount.
+void askFloat(float *out) {
+    int ok;
+    while ((ok = scanf("%f", out)) != 1) {
+        if (ok == EOF) {
+            printf("\nInput ended. Exiting.\n");
+            exit(0);
+        }
+        clearLine();
+        printf("Please type a number: ");
+    }
+    clearLine();
 }
